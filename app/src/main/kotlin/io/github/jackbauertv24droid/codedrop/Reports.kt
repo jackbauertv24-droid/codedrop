@@ -1,5 +1,6 @@
 package io.github.jackbauertv24droid.codedrop
 
+import android.annotation.SuppressLint
 import android.content.Context
 import java.io.File
 import java.time.Instant
@@ -52,6 +53,7 @@ class Reports(private val ctx: Context, private val config: Config, private val 
     }
 
     /** Logs a problem and tells the owner: the first time at once, then at most once a day with a count. */
+    @SuppressLint("ApplySharedPref") // must be on disk before a possible crash, or it would be reported again and again
     fun problem(p: Problem, what: String) {
         log("${p.code} $what")
         val now = System.currentTimeMillis()
