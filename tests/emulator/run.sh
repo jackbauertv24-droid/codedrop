@@ -19,12 +19,16 @@ done
 echo "Using $image"
 (yes || true) | sdkmanager --install emulator platform-tools "$image" >/dev/null
 
+# The Android 17 image crashes in its own graphics part with the usual setting.
+gpu=swiftshader_indirect
+[ "$api" -ge 37 ] && gpu=swangle_indirect
+
 phone() { # a new, empty phone
   adb emu kill >/dev/null 2>&1 || true
   sleep 3
   echo no | avdmanager --silent create avd --force -n phone -k "$image" -d pixel_2 >/dev/null
   printf 'hw.ramSize=6144\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
-  nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none >out/emulator.txt 2>&1 &
+  nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$gpu" -camera-back none -camera-front none >out/emulator.txt 2>&1 &
 }
 
 # Emulators fail now and then for reasons of their own: one second chance, on a fresh phone.

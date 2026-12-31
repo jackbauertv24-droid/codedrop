@@ -155,9 +155,9 @@ def sms(text):
     adb("emu", "sms", "send", SENDER, text)
 
 
-def arrives(what, seconds=60, **want):
+def arrives(what, seconds=60, since=0, **want):
     def test():
-        return next((n for n in notes if all(v in n.get(k, "") for k, v in want.items())), None)
+        return next((n for n in notes[since:] if all(v in n.get(k, "") for k, v in want.items())), None)
     return wait(what, test, seconds)
 
 
@@ -179,8 +179,8 @@ def setup():
         tap("Set as default")
     else:
         tap("Yes")
-    back_to_app()
-    wait("being the default SMS app", lambda: find("CodeDrop") is not None and find("CodeDrop must be the default SMS app.*") is None, 20)
+    # Android closes its question itself when it is done; Back before that would cancel it.
+    wait("being the default SMS app", lambda: find("CodeDrop") is not None and find("CodeDrop must be the default SMS app.*") is None and find("Set as default|Yes") is None, 30)
 
     for button in ("Allow", "Let it run", "Allow updates"):
         if button == "Allow" and find("To tell the SIMs apart.*") is None:
@@ -241,10 +241,11 @@ def main():
     code_arrives("660022", 240)
 
     step("Restart: works without anybody opening the app")
+    before = len(notes) # an earlier message about a restart does not count
     adb("reboot")
     time.sleep(10)
     booted()
-    n = arrives("the message about the restart", 240, title="OK", body="Phone restarted")
+    n = arrives("the message about the restart", 240, since=before, title="OK", body="Phone restarted")
     assert n["level"] == "passive" and n["group"] == "CodeDrop status", n
     sms("Your code is 773344")
     code_arrives("773344", 120)
@@ -257,7 +258,7 @@ def main():
     else:
         open_app()
         tap_node(wait("the offer to update", lambda: find("Update", cls="Button"), 60))
-        tap("Install|Update", 60, cls="Button")
+        tap("Install", 60, cls="Button") # Android's question, not the app's own Update button
     n = arrives("the message about the update", 180, title="OK \u00B7 v2", body="App updated")
     assert "versionCode=2" in sh(f"dumpsys package {APP}")
     sms("Your code is 884455")
