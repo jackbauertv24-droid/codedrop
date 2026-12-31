@@ -89,6 +89,46 @@ class AppTest {
         assertEquals(1L, app.store.waitingCount())
     }
 
+    /** Lets the retries run as Android would, [times] times or until nothing is left. */
+    private fun retry(times: Int) = repeat(times) { time += sender.run(false) ?: return }
+
+    @Test fun afterALongOutageANewSmsBringsEverythingAlong() {
+        answer = { throw IOException("offline") }
+        sms("old")
+        retry(40) // by now the pause is an hour
+        sms("new")
+        assertEquals(10_000L, sender.run(true))
+        time += 10_000
+        answer = { Reply(200, "") }
+        sender.run(false)
+        assertEquals(listOf("old", "new"), arrived())
+    }
+
+    @Test fun manyWaitingSmsAreTriedTogetherAndSentOnce() {
+        var attempts = 0
+        answer = { attempts++; throw IOException("offline") }
+        val all = (1..30).map { "message $it" }
+        all.forEach(::sms)
+        val start = time
+        retry(10)
+        assertEquals(10, attempts) // one for each retry, not one for each SMS
+        assertTrue("${time - start}", time - start > 3000_000) // and the pauses still grow
+        answer = { Reply(200, "") }
+        sender.run(false)
+        assertEquals(all, arrived().filter { it.startsWith("message") })
+    }
+
+    @Test fun aRefusedSmsIsReportedEvenAfterAnOutage() {
+        answer = { throw IOException("offline") }
+        sms("bad")
+        retry(5)
+        answer = { if ("bad" in it) Reply(400, "{\"message\":\"no\"}") else Reply(200, "") }
+        sms("good")
+        sender.run(true)
+        assertEquals(listOf("good"), arrived())
+        assertTrue(app.store.waiting().any { "E22" in it.sender })
+    }
+
     @Test fun nothingIsSentWithoutAKey() {
         app.config.save(mapOf("encryption_key" to ""))
         sms("one")
