@@ -23,7 +23,7 @@ phone() { # a new, empty phone
   adb emu kill >/dev/null 2>&1 || true
   sleep 3
   echo no | avdmanager --silent create avd --force -n phone -k "$image" -d pixel_2 >/dev/null
-  printf 'hw.ramSize=3072\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+  printf 'hw.ramSize=6144\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
   nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none >out/emulator.txt 2>&1 &
 }
 

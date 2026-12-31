@@ -179,8 +179,8 @@ def setup():
         tap("Set as default")
     else:
         tap("Yes")
-    wait("being the default SMS app", lambda: APP in sh("settings get secure sms_default_application") or APP in sh("cmd role get-role-holders android.app.role.SMS", check=False), 15)
     back_to_app()
+    wait("being the default SMS app", lambda: find("CodeDrop") is not None and find("CodeDrop must be the default SMS app.*") is None, 20)
 
     for button in ("Allow", "Let it run", "Allow updates"):
         if button == "Allow" and find("To tell the SIMs apart.*") is None:
@@ -188,7 +188,7 @@ def setup():
             continue
         tap_node(seek(button))
         if button == "Allow updates":
-            tap(".*", cls="Switch", attr="text")
+            tap("Allow from this source")
         else:
             tap("Allow")
         back_to_app()
@@ -228,6 +228,10 @@ def main():
     code_arrives("551177")
 
     step("Offline: kept, and sent when the connection is back")
+    if API < 29: # there the shell may not switch Wi-Fi off, but root may
+        adb("root")
+        time.sleep(3)
+        adb("wait-for-device")
     sh("svc wifi disable; svc data disable")
     wait("the connection to end", lambda: "Active default network: none" in sh("dumpsys connectivity | grep 'Active default network'", check=False), 60)
     sms("Your code is 660022")
@@ -284,7 +288,9 @@ except Exception as e:
         print("On the screen:", [n.get("text") or n.get("content-desc") for n in nodes() if n.get("text") or n.get("content-desc")])
         log = adb("logcat", "-d", "-t", "4000", check=False)
         open(f"out/{API}-logcat.txt", "w").write(log)
-        print("\n".join([l for l in log.splitlines() if "codedrop" in l.lower() or "AndroidRuntime" in l][-40:]))
+        print("\n".join([l for l in log.splitlines() if "codedrop" in l.lower()][-25:]))
+        print("-- crashes:\n" + "\n".join(adb("logcat", "-b", "crash", "-d", check=False).splitlines()[-25:]))
+        print("-- memory:\n" + "\n".join(sh("cat /proc/meminfo", check=False).splitlines()[:3]))
     except Exception as e2:
         print("no details:", e2)
     sys.exit(1)
