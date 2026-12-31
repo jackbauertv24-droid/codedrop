@@ -64,7 +64,7 @@ def wait(what, test, seconds):
     end = time.time() + seconds
     while time.time() < end:
         r = test()
-        if r:
+        if r is not None and r is not False: # a screen element without children counts as false
             return r
         time.sleep(1)
     raise AssertionError(f"waited {seconds} s for: {what}")
