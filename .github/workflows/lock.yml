@@ -1,0 +1,24 @@
+name: lock
+on: { push: { branches: [lock] } }
+permissions: { contents: read }
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with: { gradle-version: 8.14.3, cache-disabled: true }
+      - run: gradle --no-daemon --write-verification-metadata sha256 :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+      - run: |
+          python3 - <<'P'
+          import glob, xml.etree.ElementTree as E
+          for f in glob.glob('app/build/test-results/**/*.xml', recursive=True):
+              r = E.parse(f).getroot(); print('TESTS', r.get('name').split('.')[-1], r.get('tests'), 'failed', r.get('failures'), r.get('errors'), 'skipped', r.get('skipped'))
+          P
+          p() { echo "BEGIN-$1"; base64 -w 4000 "$2"; echo "END-$1"; }
+          gzip -9 -c gradle/verification-metadata.xml > /tmp/v.gz
+          p meta /tmp/v.gz; for n in 26 36; do p shot$n app/build/screens/android-$n.png; done
