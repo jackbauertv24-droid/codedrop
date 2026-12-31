@@ -14,7 +14,8 @@
 - GitHub's own push protection refuses recognisable keys before they become public.
 - Tests use invented data only.
 - The signing key is visible to one job only, which runs no code of the project or its libraries.
-- The actions used are pinned to exact commits.
+- The actions used are pinned to exact commits, and every library and tool Gradle downloads must match the checksum in
+  `gradle/verification-metadata.xml`.
 
 ## On the phone
 

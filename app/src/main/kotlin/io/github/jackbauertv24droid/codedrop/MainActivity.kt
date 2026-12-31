@@ -32,6 +32,8 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var status: LinearLayout
     private lateinit var log: LinearLayout
+    private lateinit var simNames: LinearLayout
+    private val fields = linkedMapOf<String, EditText>()
     private var askedToBeDefault = false
     private var shown = ""
     private val refresh = object : Runnable {
@@ -70,6 +72,7 @@ class MainActivity : Activity() {
         super.onResume()
         Updater.ask = { startActivity(it) }
         shown = "" // a permission may have changed
+        addSimNames()
         ui.post(refresh)
     }
 
@@ -149,25 +152,29 @@ class MainActivity : Activity() {
 
     private fun settings(page: LinearLayout) {
         page.text("Settings", 19f, bold = true, top = 28)
-        val fields = linkedMapOf(
-            "name" to page.field("Phone name", app.config.get("name"), Build.MODEL ?: ""),
-            "server" to page.field("Bark server", app.config.get("server"), Config.DEFAULT_SERVER),
-            "device_key" to page.field("Bark device key", app.config.deviceKey, "", secret = true),
-            "encryption_key" to page.field("Bark encryption key (32 characters)", app.config.encryptionKey, "", secret = true),
-        )
+        fields["name"] = page.field("Phone name", app.config.get("name"), Build.MODEL ?: "")
+        fields["server"] = page.field("Bark server", app.config.get("server"), Config.DEFAULT_SERVER)
+        fields["device_key"] = page.field("Bark device key", app.config.deviceKey, "", secret = true)
+        fields["encryption_key"] = page.field("Bark encryption key (32 characters)", app.config.encryptionKey, "", secret = true)
         page.text("In the Bark app, set Push Encryption to AES256, CBC, pkcs7, with the same key. The IV there can be any 16 characters.", 13f)
         page.addView(CheckBox(this).apply {
             text = "Show the keys"
             setOnCheckedChangeListener { _, on -> for (k in listOf("device_key", "encryption_key")) fields.getValue(k).inputType = if (on) VISIBLE else HIDDEN }
         })
-        for (sim in Phone.sims(this)) {
-            fields["sim_${sim.subscriptionId}"] = page.field("Name of SIM ${sim.simSlotIndex + 1}", app.config.simLabel(sim.subscriptionId), sim.carrierName?.toString().orEmpty())
-        }
-        page.button("Save") { if (save(fields)) say("Saved.") }
-        page.button("Save and send a test") { b -> if (save(fields)) sendTest(b) }
+        simNames = column().also(page::addView)
+        page.button("Save") { if (save()) say("Saved.") }
+        page.button("Save and send a test") { b -> if (save()) sendTest(b) }
     }
 
-    private fun save(fields: Map<String, EditText>): Boolean {
+    /** A name field for each SIM, once Android tells which there are, and for one put in later. */
+    private fun addSimNames() {
+        for (sim in Phone.sims(this)) {
+            val key = "sim_${sim.subscriptionId}"
+            if (key !in fields) fields[key] = simNames.field("Name of SIM ${sim.simSlotIndex + 1}", app.config.simLabel(sim.subscriptionId), sim.carrierName?.toString().orEmpty())
+        }
+    }
+
+    private fun save(): Boolean {
         val v = fields.mapValues { it.value.text.toString().trim() }
         Config.check(v.getValue("server").ifEmpty { Config.DEFAULT_SERVER }, v.getValue("device_key"), v.getValue("encryption_key"))?.let {
             say("$it.")
