@@ -135,6 +135,14 @@ def picture(name):
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
 
+def hide_keyboard():
+    """So that the next tap cannot land on it."""
+    time.sleep(1.5)
+    if re.search("(mInputShown|mIsInputViewShown)=true", sh("dumpsys input_method", check=False)):
+        sh("input keyevent 4")
+        time.sleep(1.5)
+
+
 def open_app():
     sh(f"am start -W -n {APP}/.MainActivity")
     time.sleep(3)
@@ -197,6 +205,7 @@ def setup():
                         (r"Bark encryption key \(32 characters\)", KEY)):
         tap_node(seek(label, attr="content-desc", cls="EditText"))
         sh(f"input text '{text}'")
+        hide_keyboard()
     picture("2-settings")
     tap_node(seek("Save and send a test"))
     arrives("the test message", title="Test phone: test")
