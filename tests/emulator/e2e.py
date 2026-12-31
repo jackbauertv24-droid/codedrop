@@ -136,11 +136,12 @@ def picture(name):
 
 
 def hide_keyboard():
-    """So that the next tap cannot land on it."""
-    time.sleep(1.5)
-    if re.search("(mInputShown|mIsInputViewShown)=true", sh("dumpsys input_method", check=False)):
-        sh("input keyevent 4")
+    """So that the next tap cannot land on it. Only Android 16 shows it here; on the others, Back would leave the app."""
+    if API >= 36:
         time.sleep(1.5)
+        if re.search("(mInputShown|mIsInputViewShown)=true", sh("dumpsys input_method", check=False)):
+            sh("input keyevent 4")
+            time.sleep(1.5)
 
 
 def open_app():
