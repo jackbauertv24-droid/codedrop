@@ -2,6 +2,7 @@ package io.github.jackbauertv24droid.codedrop
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -18,7 +19,10 @@ import android.telephony.TelephonyManager
 
 /** What the app needs to know about the phone it runs on. */
 object Phone {
-    fun isDefaultSmsApp(ctx: Context) = Telephony.Sms.getDefaultSmsPackage(ctx) == ctx.packageName
+    /** The older question also wants the app to be allowed to send SMS; Android 16 then says no to this app, which never sends. */
+    fun isDefaultSmsApp(ctx: Context) =
+        if (Build.VERSION.SDK_INT >= 29) ctx.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_SMS)
+        else Telephony.Sms.getDefaultSmsPackage(ctx) == ctx.packageName
 
     fun canReadSims(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
 
