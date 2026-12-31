@@ -48,6 +48,20 @@ class Store(ctx: Context) : SQLiteOpenHelper(ctx, "messages.db", null, 1) {
     fun delivered(id: Long, now: Long) = writableDatabase.execSQL("UPDATE messages SET delivered=? WHERE id=?", arrayOf<Any>(now, id))
     fun failed(id: Long, nextTry: Long) = writableDatabase.execSQL("UPDATE messages SET tries=tries+1, next_try=? WHERE id=?", arrayOf<Any>(nextTry, id))
 
+    /** Everything waits for the same time: the pause for the message with the fewest tries. In one step, so that no new SMS comes between. */
+    fun allFailed(now: Long, pause: (tries: Int) -> Long): Long {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val p = pause((number("SELECT MIN(tries) FROM messages WHERE delivered IS NULL") ?: 0).toInt())
+            db.execSQL("UPDATE messages SET tries=tries+1, next_try=? WHERE delivered IS NULL", arrayOf<Any>(now + p))
+            db.setTransactionSuccessful()
+            return p
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** Forgets what was delivered more than 30 days ago. Undelivered messages are kept. */
     fun purge(now: Long) = writableDatabase.execSQL("DELETE FROM messages WHERE delivered < ?", arrayOf<Any>(now - 30L * 24 * 3600 * 1000))
 }

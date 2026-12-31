@@ -9,7 +9,7 @@ sending codes that way, and everything after that goes over the internet, encryp
 2. It is saved in the app's private database (`Store`).
 3. It is encrypted and sent to Bark at once (`Sender`, `Bark`).
 4. If that fails, Android starts the app again as soon as there is a connection (`SendJob`). The pauses grow from
-   10 seconds to an hour, and it never gives up.
+   10 seconds to an hour, and it never gives up. All waiting SMS share one pause, and a new SMS brings it back to 10 seconds.
 5. 30 days after delivery it is deleted.
 
 If the app is stopped between Bark accepting a message and noting so, the message arrives twice. The other way round, it could be lost.

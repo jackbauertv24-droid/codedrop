@@ -20,18 +20,17 @@ class Sender(
         if (config.problem() != null) return null // the screen says so; saving the settings starts the next run
         for (m in store.waiting()) {
             if (!all && m.nextTry > now()) continue
-            val pause = pause(m.tries)
             try {
                 notes(m).forEach(bark::send)
             } catch (e: Refused) {
                 // Bark works but does not want this one: the others go on.
-                store.failed(m.id, now() + pause)
+                store.failed(m.id, now() + pause(m.tries))
                 reports.log("#${m.id} refused by Bark (try ${m.tries + 1}): ${e.message}")
-                if (m.isSms && m.tries + 1 == 3) reports.problem(Problem.BARK_REFUSED, "Bark refuses a message: ${e.message}")
+                if (m.isSms && m.tries + 1 >= 3) reports.problem(Problem.BARK_REFUSED, "Bark refuses a message: ${e.message}")
                 continue
             } catch (e: IOException) {
-                // No connection: the others would fail too.
-                store.failed(m.id, now() + pause)
+                // No connection: the others would fail too. All wait together, as long as the newest one should.
+                val pause = store.allFailed(now(), ::pause)
                 if (failingSince == 0L) {
                     failingSince = now()
                     reports.log("Bark not reached: ${e.javaClass.simpleName}")
