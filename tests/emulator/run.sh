@@ -4,7 +4,8 @@ set -euo pipefail
 api=$1
 here=$(cd "$(dirname "$0")" && pwd)
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-mkdir -p out
+export ANDROID_AVD_HOME="$HOME/avd" # otherwise the tools disagree about the place
+mkdir -p out "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 
 list=$(sdkmanager --list 2>/dev/null | grep -oE "system-images;android-$api(\.0)?;[a-z0-9_]+;x86_64" | sort -u)
@@ -22,7 +23,7 @@ phone() { # a new, empty phone
   adb emu kill >/dev/null 2>&1 || true
   sleep 3
   echo no | avdmanager --silent create avd --force -n phone -k "$image" -d pixel_2 >/dev/null
-  printf 'hw.ramSize=3072\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "${ANDROID_AVD_HOME:-$HOME/.android/avd}/phone.avd/config.ini"
+  printf 'hw.ramSize=3072\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
   nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none >out/emulator.txt 2>&1 &
 }
 
