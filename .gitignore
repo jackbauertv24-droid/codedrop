@@ -12,3 +12,6 @@ local.properties
 *.pem
 *.apk
 .env*
+__pycache__/
+/e2e/
+/out/

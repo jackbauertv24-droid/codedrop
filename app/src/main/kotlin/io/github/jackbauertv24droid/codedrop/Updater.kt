@@ -105,7 +105,7 @@ class Updater(private val ctx: Context) {
     }
 
     companion object {
-        const val REPO = "https://github.com/jackbauertv24-droid/codedrop/releases"
+        private const val REPO = BuildConfig.RELEASES
 
         /** Set while the screen is open: only then can Android's question be shown. */
         @Volatile var ask: ((Intent) -> Unit)? = null
