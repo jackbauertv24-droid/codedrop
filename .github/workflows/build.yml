@@ -1,0 +1,104 @@
+# Every push: scan for secrets, test, build. If all is well and the signing key
+# is set up, sign and publish; the phones then update themselves.
+#
+# Do not rename this file: the version number is GitHub's count of its runs, and
+# phones only install a higher number.
+name: build
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+permissions:
+  contents: read
+concurrency: # one after the other, so that the newest is published last
+  group: build
+  cancel-in-progress: false
+jobs:
+  scan:
+    uses: ./.github/workflows/scan.yml
+
+  build:
+    needs: scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: 8.14.3
+      - name: Test, check and build
+        run: gradle --no-daemon --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+      - name: Test results and screen pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            app/build/reports
+            app/build/screens
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: App file, not signed yet
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that sees the signing key. It runs none of the project's or the libraries' code.
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release
+      id-token: write # certify where the file was built
+      attestations: write
+    env:
+      VERSION: ${{ github.run_number }}
+    steps:
+      - name: Is there a signing key?
+        id: key
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Not published: the secrets SIGNING_KEY and SIGNING_PASSWORD are not set yet"; fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.key.outputs.ready == 'yes'
+        with:
+          name: unsigned
+      - name: Sign
+        if: steps.key.outputs.ready == 'yes'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          key="$RUNNER_TEMP/key.p12"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf %s "$SIGNING_KEY" | base64 -d > "$key")
+          "$tools/zipalign" -c -P 16 4 app-release-unsigned.apk
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-pass env:SIGNING_PASSWORD --out codedrop.apk app-release-unsigned.apk
+          "$tools/apksigner" verify --min-sdk-version 26 --print-certs codedrop.apk
+          echo "$VERSION $(sha256sum codedrop.apk | cut -d' ' -f1)" > version.txt
+      - name: Certify where it was built
+        if: steps.key.outputs.ready == 'yes'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: codedrop.apk
+      - name: Publish
+        if: steps.key.outputs.ready == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VERSION" codedrop.apk version.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CodeDrop $VERSION" --generate-notes --latest

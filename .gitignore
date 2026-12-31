@@ -1,0 +1,14 @@
+# Build output
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+# Never commit keys or app files
+*.jks
+*.keystore
+*.p12
+*.pem
+*.apk
+.env*
