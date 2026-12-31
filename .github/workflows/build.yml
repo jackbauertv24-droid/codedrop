@@ -80,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        android: [26, 31, 36, 37]
+        android: [26, 31, 36] # not 37 (Android 17): its emulator image crashes here before the app is installed
     name: emulator (API ${{ matrix.android }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
